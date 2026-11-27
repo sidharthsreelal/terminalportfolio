@@ -38,6 +38,7 @@ Building the WebAssembly bundle (`dist/`) and hosting the site locally on a loca
 - [2026-11-27] Updated initial banner hint to `Type init to boot.` (and `Tap anywhere to type. Type init to boot.` on touch) before boot, and moved `type help for commands.` to the end of `boot()`.
 - [2026-11-27] Initialized git history in 11 commits and configured remote repository `sidharthsreelal/terminalportfolio`.
 - [2026-11-27] Added `vercel.json` (`framework: null`, `rustup` bootstrap + `sh build.sh`, `outputDirectory: "dist"`, `application/wasm` + `must-revalidate` headers) and `.gitattributes` (`*.sh text eol=lf`) with LF line endings on `build.sh` for reliable Vercel builds.
+- [2026-11-28] Moved the `rustup`/target bootstrap from `vercel.json` into `build.sh` so `vercel.json`'s `buildCommand` (`sh build.sh`, 11 chars) stays under Vercel's 256-character limit.
 
 ---
 
