@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<title>sidsrlal</title>
+<meta name="description" content="sidsrlal">
+<link rel="icon" href="data:,">
+<link rel="preload" href="app.wasm" as="fetch" type="application/wasm" crossorigin>
+<style>
+:root {
+  --red: #ff2d2d;
+  --fg: #e6e6e6;
+  --dim: #7d7d7d;
+  --amber: #ffb000;
+  --font: "JetBrains Mono", "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: #000; color: var(--fg); }
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  font: clamp(12.5px, 3.2vw, 14px) / 1.28 var(--font);
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+  -webkit-text-size-adjust: 100%;
+}
+::selection { background: var(--red); color: #000; }
+
+#screen {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top) + 10px) max(12px, env(safe-area-inset-right)) 14px max(12px, env(safe-area-inset-left));
+  cursor: text;
+  scrollbar-width: thin;
+  scrollbar-color: #4a1010 #000;
+}
+#out, #line { width: 100%; margin: 0; }
+
+.row { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.28em; }
+.row.banner { white-space: pre; line-height: 1.05; min-height: 0; font-size: min(1em, calc((100vw - 24px) / (59 * 0.62))); }
+.row.hang { padding-left: 2ch; text-indent: -2ch; }
+.row.kv { padding-left: 7ch; text-indent: -7ch; }
+
+.r { color: var(--red); }
+.w { color: #fff; }
+.d { color: var(--dim); }
+.b { font-weight: 700; }
+.a { color: var(--amber); }
+a { color: var(--red); text-decoration: underline; text-underline-offset: 2px; }
+a:hover, a:focus-visible { background: var(--red); color: #000; outline: none; }
+
+#line { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.28em; }
+#line.off { display: none; }
+.c { background: var(--red); color: #000; animation: blink 1s steps(1) infinite; }
+#line:not(.f) .c { background: none; color: inherit; outline: 1px solid var(--red); outline-offset: -1px; animation: none; }
+@keyframes blink { 50% { background: none; color: inherit; } }
+
+#in {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  font-size: 16px; /* stops iOS zooming on focus */
+}
+
+@media (prefers-reduced-motion: reduce) { .c { animation: none; } }
+</style>
+</head>
+<body>
+<main id="screen"><div id="out"></div><div id="line" class="off"><span id="view"></span></div></main>
+<input id="in" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="terminal input">
+<noscript>
+<div style="position:fixed;inset:0;background:#000;color:#e6e6e6;font:15px/1.6 monospace;padding:24px;overflow:auto">
+<p>sidsrlal</p>
+<p>This site is a terminal and needs JavaScript and WebAssembly.</p>
+<p>Sidharth Sreelal. Founder of HackTVM, India's first interschool hackathon (Hack Club).</p>
+<p><a href="https://github.com/sidharthsreelal">github</a> / <a href="https://linkedin.com/in/sid-srlal">linkedin</a> / <a href="mailto:sidharthsreelal@gmail.com">email</a></p>
+</div>
+</noscript>
+<script type="module">
+// Page shim. All behaviour lives in app.wasm (Rust); this file only moves bytes and DOM nodes.
+const $ = (id) => document.getElementById(id);
+const out = $('out'), screen = $('screen'), line = $('line'), view = $('view'), input = $('in');
+const dec = new TextDecoder(), enc = new TextEncoder();
+const touch = matchMedia('(pointer: coarse)').matches;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ex, timer = 0, raf = 0, dirty = false, next = 0;
+const rows = new Map();
+const stopAnim = () => {
+  if (timer) { clearTimeout(timer); timer = 0; }
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+};
+
+const str = (p, n) => dec.decode(new Uint8Array(ex.memory.buffer, p, n));
+const send = (s, f) => {
+  const b = enc.encode(s), p = ex.alloc(b.length);
+  new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+  try { return f(p, b.length); } finally { ex.dealloc(p, b.length); }
+};
+const run = (f) => {
+  try { f(); } catch (e) { console.error(e); }
+  if (dirty) { screen.scrollTop = screen.scrollHeight; dirty = false; }
+};
+const reply = (s, ok) => send(s, (p, n) => run(() => ex.on_chat_reply(p, n, ok)));
+
+const env = {
+  h_row(p, n, cp, cn) {
+    const d = document.createElement('div');
+    d.className = cn ? 'row ' + str(cp, cn) : 'row';
+    d.innerHTML = str(p, n);
+    out.appendChild(d);
+    rows.set(next, d);
+    dirty = true;
+    return next++;
+  },
+  h_set_row(i, p, n) { const d = rows.get(i); if (d) { d.innerHTML = str(p, n); dirty = true; } },
+  h_rm_row(i) { rows.get(i)?.remove(); rows.delete(i); },
+  h_clear() { out.textContent = ''; rows.clear(); },
+  h_line(p, n) { view.innerHTML = str(p, n); dirty = true; },
+  h_line_visible(v) { line.classList.toggle('off', !v); },
+  h_input(p, n, c) { input.value = str(p, n); input.setSelectionRange(c, c); },
+  h_focus() { input.focus({ preventScroll: true }); },
+  h_frame(ms) {
+    if (timer || raf) return;
+    const schedule = () => {
+      raf = requestAnimationFrame(() => { raf = 0; run(() => ex.tick()); });
+    };
+    if (ms > 16) {
+      timer = setTimeout(() => { timer = 0; schedule(); }, ms);
+    } else {
+      schedule();
+    }
+  },
+  h_chat(up, un, bp, bn) {
+    fetch(str(up, un), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: str(bp, bn) })
+      .then((r) => { if (!r.ok) throw 0; return r.json(); })
+      .then((d) => reply(String(d.reply ?? ''), 1), () => reply('', 0));
+  },
+  h_date(p, cap) {
+    const b = enc.encode(new Date().toString()).subarray(0, cap);
+    new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+    return b.length;
+  },
+};
+
+const sync = () => run(() => send(input.value, (p, n) => ex.on_input(p, n, input.selectionStart ?? input.value.length)));
+input.addEventListener('input', sync);
+input.addEventListener('focus', () => line.classList.add('f'));
+input.addEventListener('blur', () => line.classList.remove('f'));
+
+const KEYS = { Enter: 1, ArrowUp: 2, ArrowDown: 3, Tab: 4 };
+addEventListener('keydown', (e) => {
+  if (!ex || e.metaKey || e.altKey) return;
+  stopAnim();
+  run(() => ex.flush());
+  let k = KEYS[e.key] || 0;
+  if (e.ctrlKey) {
+    if (e.key === 'l') k = 5;
+    else if (e.key === 'c' && !getSelection().toString()) k = 6;
+    else return;
+  }
+  if (document.activeElement !== input) input.focus({ preventScroll: true });
+  if (k) {
+    let handled = 0;
+    run(() => { handled = ex.on_key(k); });
+    if (handled) e.preventDefault();
+  } else if (/^(Arrow|Home$|End$)/.test(e.key)) requestAnimationFrame(sync);
+}, true);
+
+addEventListener('pointerdown', () => { if (!ex) return; stopAnim(); run(() => ex.flush()); }, true);
+screen.addEventListener('click', (e) => {
+  if (e.target.closest('a') || getSelection().toString()) return;
+  input.focus({ preventScroll: true });
+});
+visualViewport?.addEventListener('resize', () => { screen.scrollTop = screen.scrollHeight; });
+
+(async () => {
+  let inst;
+  try {
+    inst = (await WebAssembly.instantiateStreaming(fetch('app.wasm'), { env })).instance;
+  } catch {
+    const buf = await (await fetch('app.wasm')).arrayBuffer();
+    inst = (await WebAssembly.instantiate(buf, { env })).instance;
+  }
+  ex = inst.exports;
+  let hash = '';
+  try { hash = decodeURIComponent(location.hash.slice(1)); } catch {}
+  run(() => send(hash, (p, n) => ex.start(touch ? 1 : 0, reduced ? 1 : 0, p, n)));
+})();
+</script>
+</body>
+</html>
