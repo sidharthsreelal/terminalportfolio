@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds dist/ (index.html + app.wasm). Installs rustup + wasm32 target if missing.
+# Builds dist/ (index.html + favicon.svg + app.wasm). Installs rustup + wasm32 target if missing.
 set -e
 
 if [ -f "$HOME/.cargo/env" ]; then
@@ -19,5 +19,6 @@ cargo build --release --target wasm32-unknown-unknown
 mkdir -p dist
 cp target/wasm32-unknown-unknown/release/sidterm.wasm dist/app.wasm
 cp web/index.html dist/index.html
+cp web/favicon.svg dist/favicon.svg
 # optional, if binaryen is installed: wasm-opt -Oz dist/app.wasm -o dist/app.wasm
 ls -l dist

@@ -52,7 +52,7 @@ rustup target add wasm32-unknown-unknown
 ./build.sh
 ```
 
-`build.sh` compiles the release Wasm binary (`opt-level = "s"`, `lto = true`, `panic = "abort"`, `strip = true`) and outputs `dist/app.wasm` alongside `dist/index.html`. If [Binaryen](https://github.com/WebAssembly/binaryen) is installed, you can optionally shrink it further with `wasm-opt -Oz dist/app.wasm -o dist/app.wasm`.
+`build.sh` compiles the release Wasm binary (`opt-level = "s"`, `lto = true`, `panic = "abort"`, `strip = true`) and outputs `dist/app.wasm` alongside `dist/index.html` and `dist/favicon.svg`. If [Binaryen](https://github.com/WebAssembly/binaryen) is installed, you can optionally shrink it further with `wasm-opt -Oz dist/app.wasm -o dist/app.wasm`.
 
 On Windows PowerShell without a POSIX shell:
 
@@ -61,6 +61,7 @@ cargo build --release --target wasm32-unknown-unknown
 New-Item -ItemType Directory -Force dist | Out-Null
 Copy-Item target\wasm32-unknown-unknown\release\sidterm.wasm dist\app.wasm
 Copy-Item web\index.html dist\index.html
+Copy-Item web\favicon.svg dist\favicon.svg
 ```
 
 ### Serve Locally
@@ -84,6 +85,7 @@ src/
 ├── host.rs       Wasm env FFI imports (wasm32) and native Fake DOM (tests)
 └── lib.rs        C ABI exports (alloc, dealloc, start, on_input, on_key, flush, tick, on_chat_reply)
 web/
+├── favicon.svg   Minimalist red terminal prompt SVG favicon
 └── index.html    Black/red terminal CSS, <noscript> fallback, and ES module Wasm bridge
 tests/
 └── app.rs        30 integration tests running natively against host::Fake
