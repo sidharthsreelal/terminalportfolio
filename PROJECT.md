@@ -37,6 +37,7 @@ Building the WebAssembly bundle (`dist/`) and hosting the site locally on a loca
 - [2026-11-27] Gated all commands, Tab completions (except `init`/`reboot`), and hash deep links behind `Term.booted` (`src/commands.rs`, `src/term.rs`) so nothing runs until the user runs `init`.
 - [2026-11-27] Updated initial banner hint to `Type init to boot.` (and `Tap anywhere to type. Type init to boot.` on touch) before boot, and moved `type help for commands.` to the end of `boot()`.
 - [2026-11-27] Initialized git history in 11 commits and configured remote repository `sidharthsreelal/terminalportfolio`.
+- [2026-11-27] Added `vercel.json` (`framework: null`, `rustup` bootstrap + `sh build.sh`, `outputDirectory: "dist"`, `application/wasm` + `must-revalidate` headers) and `.gitattributes` (`*.sh text eol=lf`) with LF line endings on `build.sh` for reliable Vercel builds.
 
 ---
 
